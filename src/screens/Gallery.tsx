@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 
@@ -8,8 +8,27 @@ interface Project {
   date: string;
 }
 
+const STORAGE_KEY = 'raster-projects';
+
 const Gallery = () => {
   const [projects, setProjects] = useState<Project[]>([]);
+
+  // Загружаем проекты из localStorage при монтировании компонента
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        setProjects(JSON.parse(saved));
+      } catch (e) {
+        console.error('Failed to load projects from localStorage:', e);
+      }
+    }
+  }, []);
+
+  // Сохраняем проекты в localStorage при изменении
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+  }, [projects]);
 
   const addProject = () => {
     const newProject: Project = {
@@ -37,6 +56,7 @@ const Gallery = () => {
           <Link
             key={project.id}
             to={`/editor/${project.id}`}
+            state={{ projectName: project.name }}
             className="block"
           >
             <motion.div
