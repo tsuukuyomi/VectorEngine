@@ -2,12 +2,34 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Save, MousePointer, Square, Circle } from 'lucide-react';
 import { RasterRenderer, LineAlg, hexToRGBA } from '../lib/raster/RasterRenderer';
+import { Line, Oval, Rect, type Shape } from '../lib/shapes';
 
 interface Project {
   id: string;
   name: string;
   date: string;
 }
+
+const demoShapes: Shape[] = [
+  new Rect(220, 140, {
+    transform: { x: 250, y: 190, rotation: -0.18 },
+    fillStyle: '#f97316',
+    fillOpacity: 0.92,
+    strokeStyle: '#111827',
+    strokeWidth: 4,
+  }),
+  Line.fromEndpoints(90, 440, 310, 510, {
+    strokeStyle: '#a855f7',
+    strokeWidth: 10,
+  }),
+  new Oval(92, 54, {
+    transform: { x: 610, y: 240, rotation: 0.35 },
+    fillStyle: '#22c55e',
+    fillOpacity: 0.82,
+    strokeStyle: '#14532d',
+    strokeWidth: 4,
+  }),
+];
 
 const STORAGE_KEY = 'raster-projects';
 
@@ -46,6 +68,12 @@ const Editor = () => {
   const rendererRef = useRef<RasterRenderer | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [lineAlg, setLineAlg] = useState<LineAlg>('bresenham');
+  const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
+  const selectedShapeIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    selectedShapeIdRef.current = selectedShapeId;
+  }, [selectedShapeId]);
 
   // Обновляем алгоритм в renderer
   useEffect(() => {
@@ -78,68 +106,45 @@ const Editor = () => {
 
     let raf = 0;
 
+    const handleCanvasClick = (event: MouseEvent) => {
+      const target = event.currentTarget as HTMLCanvasElement;
+      const rect = target.getBoundingClientRect();
+      const scaleX = target.width / rect.width;
+      const scaleY = target.height / rect.height;
+      const px = (event.clientX - rect.left) * scaleX;
+      const py = (event.clientY - rect.top) * scaleY;
+
+      for (let index = demoShapes.length - 1; index >= 0; index -= 1) {
+        if (demoShapes[index].hitTest(px, py)) {
+          setSelectedShapeId(demoShapes[index].id);
+          return;
+        }
+      }
+
+      setSelectedShapeId(null);
+    };
+
+    canvas.addEventListener('click', handleCanvasClick);
+
     const frame = () => {
       const r = rendererRef.current;
       if (r) {
         r.beginFrame(true);
 
-        // Цвета
-        const red = hexToRGBA('#FF0000', 255);
-        const green = hexToRGBA('#00FF00', 255);
-        const blue = hexToRGBA('#0000FF', 255);
-        const black = hexToRGBA('#000000', 255);
-        const semiRed = hexToRGBA('#FF0000', 128);
+			for (const shape of demoShapes) {
+				shape.drawRaster(r);
+				if (shape.id === selectedShapeIdRef.current) {
+					const highlight = shape.clone();
+					highlight.fillOpacity = 0;
+					highlight.strokeStyle = '#ef4444';
+					highlight.strokeOpacity = 1;
+					highlight.strokeWidth = shape.strokeWidth + 4;
+					highlight.drawRaster(r);
+				}
+			}
 
-        // (ТЕСТ 0 удалён — итоговые 7 фигур отображаются ниже)
-
-        // === ТЕСТ 1: Красный многоугольник ===
-        const tri = [
-          { x: 100, y: 250 },
-          { x: 280, y: 250 },
-          { x: 190, y: 380 },
-        ];
-        r.fillPolygon(tri, red);
-        r.strokePolygon(tri, black, 2);
-
-        // === ТЕСТ 2: Зеленый круг ===
-        r.fillCircle(400, 300, 50, green);
-        r.fillCircle(400, 300, 30, hexToRGBA('#FFFFFF', 255));
-
-        // === ТЕСТ 3: Синий квадрат ===
-        const quad = [
-          { x: 550, y: 250 },
-          { x: 700, y: 250 },
-          { x: 700, y: 400 },
-          { x: 550, y: 400 },
-        ];
-        r.fillPolygon(quad, blue);
-        r.strokePolygon(quad, black, 1);
-        // Диагонали с текущим алгоритмом
-        r.drawLine(550, 250, 700, 400, hexToRGBA('#FFFF00', 255));
-        r.drawLine(700, 250, 550, 400, hexToRGBA('#FFFF00', 255));
-
-        // === ТЕСТ 4: Полупрозрачный красный на синем ===
-        r.fillCircle(625, 300, 40, semiRed);
-
-        // === ТЕСТ 5: Линии с переключаемым алгоритмом ===
-        const lineColor = hexToRGBA('#FF00FF', 255);
-        r.drawLine(50, 450, 250, 550, lineColor);
-        r.drawLine(300, 450, 500, 550, lineColor);
-
-        // === ТЕСТ 6: Толстая ломаная ===
-        const polyline = [
-          { x: 550, y: 460 },
-          { x: 650, y: 440 },
-          { x: 700, y: 510 },
-        ];
-        r.strokePolygon(polyline, hexToRGBA('#00FFFF', 255), 5);
-
-        // === ТЕСТ 7: Круги разных размеров ===
-        const orange = hexToRGBA('#FFA500', 255);
-        for (let i = 1; i <= 3; i++) {
-          const radius = i * 12;
-          r.fillCircle(150 + i * 60, 550, radius, orange);
-        }
+			r.drawLine(60, 560, 280, 620, hexToRGBA('#1d4ed8', 255));
+			r.drawLine(320, 560, 520, 620, hexToRGBA('#1d4ed8', 255));
 
         r.commit();
       }
@@ -151,6 +156,7 @@ const Editor = () => {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      canvas.removeEventListener('click', handleCanvasClick);
       renderer.dispose();
     };
   }, []);
@@ -234,20 +240,20 @@ const Editor = () => {
                 <p>
                   <strong>Алгоритм:</strong> {lineAlg === 'bresenham' ? 'Брезенхем' : 'Ву'}
                 </p>
+                <p>
+                  <strong>Выбрана фигура:</strong> {selectedShapeId ?? 'нет'}
+                </p>
               </div>
             </div>
 
             {/* Тесты */}
             <div className="pt-4 border-t">
-              <h4 className="text-xs font-medium text-slate-700 mb-2">Демонстрационные тесты</h4>
+              <h4 className="text-xs font-medium text-slate-700 mb-2">Фигуры на холсте</h4>
               <ul className="text-xs text-slate-600 space-y-1">
-                <li>Красный многоугольник</li>
-                <li>Зеленый круг</li>
-                <li>Синий квадрат</li>
-                <li>Альфа-блендинг (красный на синем)</li>
-                <li>Линии</li>
-                <li>Толстая ломаная линия</li>
-                <li>Круги разных размеров</li>
+                <li>Прямоугольник с поворотом</li>
+                <li>Линия с hit-test по расстоянию</li>
+                <li>Овал с эллиптической проверкой</li>
+                <li>Клик по фигуре выделяет ее красной обводкой</li>
               </ul>
             </div>
           </div>
