@@ -2,7 +2,7 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Save, MousePointer, Square, Circle } from 'lucide-react';
 import { RasterRenderer, LineAlg, hexToRGBA } from '../lib/raster/RasterRenderer';
-import { Line, Oval, Rect, type Shape } from '../lib/shapes';
+import { CubicBezier, Line, Oval, PathBezier, QuadraticBezier, Rect, Triangle, type Shape } from '../lib/shapes';
 
 interface Project {
   id: string;
@@ -29,6 +29,55 @@ const demoShapes: Shape[] = [
     strokeStyle: '#14532d',
     strokeWidth: 4,
   }),
+  new Triangle(
+    { x: 850, y: 120 },
+    { x: 770, y: 320 },
+    { x: 960, y: 320 },
+    {
+      fillStyle: '#f43f5e',
+      fillOpacity: 0.85,
+      strokeStyle: '#881337',
+      strokeWidth: 4,
+    },
+  ),
+  new QuadraticBezier(
+    { x: 90, y: 560 },
+    { x: 240, y: 430 },
+    { x: 380, y: 560 },
+    {
+      strokeStyle: '#0ea5e9',
+      strokeWidth: 6,
+      flatness: 6,
+    },
+  ),
+  new CubicBezier(
+    { x: 470, y: 560 },
+    { x: 560, y: 400 },
+    { x: 690, y: 700 },
+    { x: 780, y: 560 },
+    {
+      strokeStyle: '#8b5cf6',
+      strokeWidth: 6,
+      flatness: 6,
+    },
+  ),
+  new PathBezier(
+    [
+      { x: 860, y: 470 },
+      { x: 930, y: 410 },
+      { x: 1000, y: 470 },
+      { x: 1040, y: 560 },
+      { x: 980, y: 620 },
+      { x: 900, y: 590 },
+    ],
+    {
+      mode: 'catmull',
+      closed: true,
+      strokeStyle: '#14b8a6',
+      strokeWidth: 5,
+      flatness: 6,
+    },
+  ),
 ];
 
 const STORAGE_KEY = 'raster-projects';
@@ -253,6 +302,9 @@ const Editor = () => {
                 <li>Прямоугольник с поворотом</li>
                 <li>Линия с hit-test по расстоянию</li>
                 <li>Овал с эллиптической проверкой</li>
+                <li>Треугольник</li>
+                <li>Квадратичная и кубическая кривые Безье</li>
+                <li>Составной путь на Catmull-Rom</li>
                 <li>Клик по фигуре выделяет ее красной обводкой</li>
               </ul>
             </div>

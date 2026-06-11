@@ -24,6 +24,7 @@ export interface ShapeOptions {
 	strokeStyle?: string;
 	strokeWidth?: number;
 	strokeOpacity?: number;
+	flatness?: number;
 }
 
 export interface ShapeJSON {
@@ -35,6 +36,7 @@ export interface ShapeJSON {
 	strokeStyle: string;
 	strokeWidth: number;
 	strokeOpacity: number;
+	[key: string]: unknown;
 }
 
 let nextShapeId = 1;
