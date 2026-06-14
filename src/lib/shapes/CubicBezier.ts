@@ -49,7 +49,7 @@ export class CubicBezier extends Shape {
 	drawRaster(r: RasterRenderer) {
 		const points = this.flattenLocalPoints().map((point) => this.transformPointToDevice(point.x, point.y));
 		if (this.strokeOpacity > 0 && this.strokeWidth > 0) {
-			r.strokePolygon(points, this.getStrokeRGBA(), this.getDeviceStrokeWidth());
+			r.strokePolyline(points, this.getStrokeRGBA(), this.getDeviceStrokeWidth());
 		}
 	}
 

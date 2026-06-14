@@ -60,6 +60,31 @@ test('CubicBezier evaluates and flattens with flatness control', () => {
 	expect(curve.toJSON().type).toBe('cubicBezier');
 });
 
+test('Bezier drawRaster uses an open polyline for open curves', () => {
+	const curve = new QuadraticBezier(
+		{ x: 0, y: 0 },
+		{ x: 50, y: 100 },
+		{ x: 100, y: 0 },
+		{ flatness: 4 },
+	);
+
+	let polygonCalls = 0;
+	let polylineCalls = 0;
+	const renderer = {
+		strokePolygon: () => {
+			polygonCalls += 1;
+		},
+		strokePolyline: () => {
+			polylineCalls += 1;
+		},
+	} as unknown as import('../raster/RasterRenderer').RasterRenderer;
+
+	curve.drawRaster(renderer);
+
+	expect(polylineCalls).toBe(1);
+	expect(polygonCalls).toBe(0);
+});
+
 test('PathBezier supports polyline, control point editing, and Catmull conversion', () => {
 	const path = new PathBezier(
 		[
@@ -94,6 +119,33 @@ test('PathBezier supports polyline, control point editing, and Catmull conversio
 	expect(catmullPath.catmullToBeziers().length).toBeGreaterThan(0);
 	expect(catmullPath.toJSON().closed).toBe(true);
 	expect(catmullPath.toJSON().mode).toBe('catmull');
+});
+
+test('Closed PathBezier still uses a closed polygon stroke', () => {
+	const path = new PathBezier(
+		[
+			{ x: 0, y: 0 },
+			{ x: 40, y: 80 },
+			{ x: 80, y: 20 },
+		],
+		{ mode: 'polyline', closed: true, strokeWidth: 5, flatness: 5 },
+	);
+
+	let polygonCalls = 0;
+	let polylineCalls = 0;
+	const renderer = {
+		strokePolygon: () => {
+			polygonCalls += 1;
+		},
+		strokePolyline: () => {
+			polylineCalls += 1;
+		},
+	} as unknown as import('../raster/RasterRenderer').RasterRenderer;
+
+	path.drawRaster(renderer);
+
+	expect(polygonCalls).toBe(1);
+	expect(polylineCalls).toBe(0);
 });
 
 test('Flatness changes the sampled curve density', () => {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import './Gallery.css';
 
 interface Project {
   id: string;
@@ -40,32 +41,29 @@ const Gallery = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Галерея проектов</h1>
-        <button
-          onClick={addProject}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition"
-        >
+    <div className="gallery-shell">
+      <div className="gallery-header">
+        <h1 className="gallery-title">Галерея проектов</h1>
+        <button onClick={addProject} className="gallery-create-button">
           + Новый проект
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="gallery-list">
         {projects.map((project) => (
           <Link
             key={project.id}
             to={`/editor/${project.id}`}
             state={{ projectName: project.name }}
-            className="block"
+            className="gallery-project-link"
           >
             <motion.div
               whileHover={{ scale: 1.03, y: -5 }}
               transition={{ type: 'spring', stiffness: 300 }}
-              className="bg-slate-800 rounded-lg p-6 shadow-lg border border-slate-700"
+              className="gallery-project-card"
             >
-              <h2 className="text-xl font-semibold mb-2">{project.name}</h2>
-              <p className="text-sm text-slate-400">Создан: {project.date}</p>
+              <h2 className="gallery-project-name">{project.name}</h2>
+              <p className="gallery-project-date">Создан: {project.date}</p>
             </motion.div>
           </Link>
         ))}

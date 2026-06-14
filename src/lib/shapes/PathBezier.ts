@@ -149,7 +149,11 @@ export class PathBezier extends Shape {
 	drawRaster(r: RasterRenderer) {
 		const devicePoints = this.localPolylinePoints().map((point) => this.transformPointToDevice(point.x, point.y));
 		if (this.strokeOpacity > 0 && this.strokeWidth > 0) {
-			r.strokePolygon(devicePoints, this.getStrokeRGBA(), this.getDeviceStrokeWidth());
+			if (this.closed) {
+				r.strokePolygon(devicePoints, this.getStrokeRGBA(), this.getDeviceStrokeWidth());
+			} else {
+				r.strokePolyline(devicePoints, this.getStrokeRGBA(), this.getDeviceStrokeWidth());
+			}
 		}
 	}
 

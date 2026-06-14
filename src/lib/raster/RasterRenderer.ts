@@ -247,14 +247,15 @@ export class RasterRenderer {
 	 * Алгоритм Ву (Xiaolin Wu) с антиалиасингом
 	 */
 	drawLineWu(x0: number, y0: number, x1: number, y1: number, color: RGBA) {
-		let dx = x1 - x0;
-		let dy = y1 - y0;
-		const steep = Math.abs(dy) > Math.abs(dx);
+		if (x0 === x1 && y0 === y1) {
+			this.blendPixel(x0, y0, color, 1);
+			return;
+		}
 
+		let steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
 		if (steep) {
 			[x0, y0] = [y0, x0];
 			[x1, y1] = [y1, x1];
-			[dx, dy] = [dy, dx];
 		}
 
 		if (x0 > x1) {
@@ -262,39 +263,65 @@ export class RasterRenderer {
 			[y0, y1] = [y1, y0];
 		}
 
+		const dx = x1 - x0;
+		const dy = y1 - y0;
 		const gradient = dx === 0 ? 0 : dy / dx;
 
-		// Обработка первой конечной точки
-		const xEnd0 = Math.round(x0);
-		const yEnd0 = y0 + gradient * (xEnd0 - x0);
-		const xPixel1 = xEnd0;
+		const xEnd1 = Math.round(x0);
+		const yEnd1 = y0 + gradient * (xEnd1 - x0);
+		const xGap1 = this.rfpart(x0 + 0.5);
+		const xPixel1 = xEnd1;
+		const yPixel1 = this.ipart(yEnd1);
 
-		let intery = yEnd0 + gradient;
+		if (steep) {
+			this.blendPixel(yPixel1, xPixel1, color, this.rfpart(yEnd1) * xGap1);
+			this.blendPixel(yPixel1 + 1, xPixel1, color, this.fpart(yEnd1) * xGap1);
+		} else {
+			this.blendPixel(xPixel1, yPixel1, color, this.rfpart(yEnd1) * xGap1);
+			this.blendPixel(xPixel1, yPixel1 + 1, color, this.fpart(yEnd1) * xGap1);
+		}
 
-		// Основной цикл
-		const xEnd1 = Math.round(x1);
+		let intery = yEnd1 + gradient;
 
-		for (let x = xPixel1 + 1; x < xEnd1; x++) {
-			const y = Math.floor(intery);
-			const frac = this.fracPart(intery);
+		const xEnd2 = Math.round(x1);
+		const yEnd2 = y1 + gradient * (xEnd2 - x1);
+		const xGap2 = this.fpart(x1 + 0.5);
+		const xPixel2 = xEnd2;
+		const yPixel2 = this.ipart(yEnd2);
 
+		for (let x = xPixel1 + 1; x < xPixel2; x++) {
 			if (steep) {
-				this.blendPixel(y, x, color, 1 - frac);
-				this.blendPixel(y + 1, x, color, frac);
+				this.blendPixel(this.ipart(intery), x, color, this.rfpart(intery));
+				this.blendPixel(this.ipart(intery) + 1, x, color, this.fpart(intery));
 			} else {
-				this.blendPixel(x, y, color, 1 - frac);
-				this.blendPixel(x, y + 1, color, frac);
+				this.blendPixel(x, this.ipart(intery), color, this.rfpart(intery));
+				this.blendPixel(x, this.ipart(intery) + 1, color, this.fpart(intery));
 			}
-
 			intery += gradient;
+		}
+
+		if (steep) {
+			this.blendPixel(yPixel2, xPixel2, color, this.rfpart(yEnd2) * xGap2);
+			this.blendPixel(yPixel2 + 1, xPixel2, color, this.fpart(yEnd2) * xGap2);
+		} else {
+			this.blendPixel(xPixel2, yPixel2, color, this.rfpart(yEnd2) * xGap2);
+			this.blendPixel(xPixel2, yPixel2 + 1, color, this.fpart(yEnd2) * xGap2);
 		}
 	}
 
 	/**
 	 * Вспомогательная функция для вычисления дробной части числа
 	 */
-	private fracPart(x: number): number {
+	private ipart(x: number): number {
+		return Math.floor(x);
+	}
+
+	private fpart(x: number): number {
 		return x - Math.floor(x);
+	}
+
+	private rfpart(x: number): number {
+		return 1 - this.fpart(x);
 	}
 
 	/**
@@ -398,6 +425,11 @@ export class RasterRenderer {
 	 * Рисует толстую линию (контур)
 	 */
 	strokeLine(x0: number, y0: number, x1: number, y1: number, color: RGBA, width = 1) {
+		if (width <= 1) {
+			this.drawLine(x0, y0, x1, y1, color);
+			return;
+		}
+
 		const half = width / 2;
 
 		// Вектор направления
@@ -450,6 +482,20 @@ export class RasterRenderer {
 		for (let i = 0; i < points.length; i++) {
 			const p1 = points[i];
 			const p2 = points[(i + 1) % points.length];
+
+			this.strokeLine(p1.x, p1.y, p2.x, p2.y, color, width);
+		}
+	}
+
+	/**
+	 * Рисует открытую ломаную без замыкания последней точки на первую
+	 */
+	strokePolyline(points: { x: number; y: number }[], color: RGBA, width = 1) {
+		if (points.length < 2) return;
+
+		for (let i = 0; i < points.length - 1; i++) {
+			const p1 = points[i];
+			const p2 = points[i + 1];
 
 			this.strokeLine(p1.x, p1.y, p2.x, p2.y, color, width);
 		}
