@@ -76,13 +76,11 @@ export class Line extends Shape {
 	toJSON(): ShapeJSON {
 		return {
 			type: 'line',
-			id: this.id,
-			transform: { ...this.transform },
-			fillStyle: this.fillStyle,
-			fillOpacity: this.fillOpacity,
-			strokeStyle: this.strokeStyle,
-			strokeWidth: this.strokeWidth,
-			strokeOpacity: this.strokeOpacity,
+			...this.toJSONBase(),
+			startX: this.startX,
+			startY: this.startY,
+			endX: this.endX,
+			endY: this.endY,
 		};
 	}
 

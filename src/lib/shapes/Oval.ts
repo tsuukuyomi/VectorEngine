@@ -64,13 +64,9 @@ export class Oval extends Shape {
 	toJSON(): ShapeJSON {
 		return {
 			type: 'oval',
-			id: this.id,
-			transform: { ...this.transform },
-			fillStyle: this.fillStyle,
-			fillOpacity: this.fillOpacity,
-			strokeStyle: this.strokeStyle,
-			strokeWidth: this.strokeWidth,
-			strokeOpacity: this.strokeOpacity,
+			...this.toJSONBase(),
+			rx: this.rx,
+			ry: this.ry,
 		};
 	}
 

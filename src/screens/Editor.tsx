@@ -2,13 +2,17 @@ import { useParams, Link, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState, type WheelEvent } from 'react';
 import { mat3, type Point2D } from '../lib/math/mat3';
 import { RasterRenderer, LineAlg, hexToRGBA } from '../lib/raster/RasterRenderer';
-import { CubicBezier, Line, Oval, PathBezier, QuadraticBezier, Rect, Triangle, type Bounds, type Shape, type Transform } from '../lib/shapes';
+import { CubicBezier, Line, Oval, PathBezier, QuadraticBezier, Rect, Triangle, shapeFromJSON, type Bounds, type Shape, type Transform } from '../lib/shapes';
+import { loadProject, saveProject as saveProjectFile, type ProjectFile } from '../lib/projectStorage';
 import './Editor.css';
 
 interface Project {
   id: string;
   name: string;
   date: string;
+  createdAt: string;
+  updatedAt: string;
+  lineAlg: LineAlg;
   shapes?: SavedShape[];
 }
 
@@ -107,7 +111,6 @@ type SavedShape =
       points: Point2D[];
     };
 
-const STORAGE_KEY = 'raster-projects';
 const CANVAS_WIDTH = 1200;
 const CANVAS_HEIGHT = 700;
 const MIN_DIMENSION = 24;
@@ -272,49 +275,8 @@ function serializeShape(shape: Shape): SavedShape {
   };
 }
 
-function deserializeShape(savedShape: SavedShape): Shape {
-  const options = {
-    id: savedShape.id,
-    transform: { ...savedShape.transform },
-    fillStyle: savedShape.fillStyle,
-    fillOpacity: savedShape.fillOpacity,
-    strokeStyle: savedShape.strokeStyle,
-    strokeWidth: savedShape.strokeWidth,
-    strokeOpacity: savedShape.strokeOpacity,
-  };
-
-  switch (savedShape.type) {
-    case 'rect':
-      return new Rect(savedShape.width, savedShape.height, options);
-    case 'oval':
-      return new Oval(savedShape.rx, savedShape.ry, options);
-    case 'line':
-      return new Line(savedShape.startX, savedShape.startY, savedShape.endX, savedShape.endY, options);
-    case 'triangle':
-      return new Triangle(savedShape.points[0], savedShape.points[1], savedShape.points[2], options);
-    case 'quadraticBezier':
-      return new QuadraticBezier(savedShape.points[0], savedShape.points[1], savedShape.points[2], {
-        ...options,
-        flatness: savedShape.flatness,
-      });
-    case 'cubicBezier':
-      return new CubicBezier(savedShape.points[0], savedShape.points[1], savedShape.points[2], savedShape.points[3], {
-        ...options,
-        flatness: savedShape.flatness,
-      });
-    case 'pathBezier':
-    default:
-      return new PathBezier(savedShape.points, {
-        ...options,
-        flatness: savedShape.flatness,
-        closed: savedShape.closed,
-        mode: savedShape.mode,
-      });
-  }
-}
-
 function hydrateSavedShapes(savedShapes: SavedShape[]) {
-  return savedShapes.map((savedShape) => deserializeShape(savedShape));
+  return savedShapes.map((savedShape) => shapeFromJSON(savedShape as any));
 }
 
 function getCanvasPoint(canvas: HTMLCanvasElement, event: PointerEvent) {
@@ -646,6 +608,7 @@ const Editor = () => {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const [projectName, setProjectName] = useState<string>('Проект');
+  const projectCreatedAtRef = useRef<string>(new Date().toISOString());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<RasterRenderer | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -710,69 +673,61 @@ const Editor = () => {
     restoreSnapshot(next);
   };
 
-  const saveProject = () => {
+  const handleSaveProject = async () => {
     if (!id) {
       return;
     }
 
     const savedShapes = shapesStateRef.current.map((shape) => serializeShape(shape));
-    const savedProjects = localStorage.getItem(STORAGE_KEY);
-    let projects: Project[] = [];
+    const now = new Date();
+    const project: ProjectFile = {
+      id,
+      name: projectName,
+      date: now.toLocaleDateString('ru-RU'),
+      createdAt: projectCreatedAtRef.current,
+      updatedAt: now.toISOString(),
+      lineAlg,
+      shapes: savedShapes,
+    };
 
-    if (savedProjects) {
-      try {
-        projects = JSON.parse(savedProjects) as Project[];
-      } catch {
-        projects = [];
-      }
-    }
-
-    const nextProjects = projects.some((project) => project.id === id)
-      ? projects.map((project) => (
-          project.id === id
-            ? { ...project, name: projectName, date: new Date().toLocaleDateString('ru-RU'), shapes: savedShapes }
-            : project
-        ))
-      : [...projects, {
-          id,
-          name: projectName,
-          date: new Date().toLocaleDateString('ru-RU'),
-          shapes: savedShapes,
-        }];
-
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProjects));
+    await saveProjectFile(project);
   };
 
   useEffect(() => {
     const nameFromState = (location.state as { projectName?: string } | null)?.projectName;
     if (nameFromState) {
       setProjectName(nameFromState);
-      return;
     }
 
     if (!id) {
       return;
     }
 
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) {
-      setProjectName(`Проект ${id}`);
-      return;
-    }
+    let active = true;
 
-    try {
-      const projects: Project[] = JSON.parse(saved);
-      const project = projects.find((item) => item.id === id);
-      if (project?.shapes?.length) {
+    (async () => {
+      const project = await loadProject(id);
+      if (!active) {
+        return;
+      }
+
+      if (project) {
         const restoredShapes = hydrateSavedShapes(project.shapes);
         shapesStateRef.current = restoredShapes;
         setShapes([...restoredShapes]);
+        setLineAlg(project.lineAlg ?? 'bresenham');
+        setProjectName(project.name ?? nameFromState ?? `Проект ${id}`);
+        projectCreatedAtRef.current = project.createdAt ?? new Date().toISOString();
+        return;
       }
 
-      setProjectName(project?.name ?? `Проект ${id}`);
-    } catch {
-      setProjectName(`Проект ${id}`);
-    }
+      projectCreatedAtRef.current = new Date().toISOString();
+      setProjectName(nameFromState ?? `Проект ${id}`);
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [id, location.state]);
 
   useEffect(() => {
@@ -1192,7 +1147,7 @@ const Editor = () => {
     <div className="editor-shell">
       <header className="editor-header">
         <div className="editor-header-side editor-header-side--left">
-          <button type="button" className="editor-button editor-button--solid" onClick={saveProject}>
+          <button type="button" className="editor-button editor-button--solid" onClick={handleSaveProject}>
             Сохранить
           </button>
         </div>

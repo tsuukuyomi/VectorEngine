@@ -57,13 +57,9 @@ export class Rect extends Shape {
 	toJSON(): ShapeJSON {
 		return {
 			type: 'rect',
-			id: this.id,
-			transform: { ...this.transform },
-			fillStyle: this.fillStyle,
-			fillOpacity: this.fillOpacity,
-			strokeStyle: this.strokeStyle,
-			strokeWidth: this.strokeWidth,
-			strokeOpacity: this.strokeOpacity,
+			...this.toJSONBase(),
+			width: this.width,
+			height: this.height,
 		};
 	}
 

@@ -122,6 +122,18 @@ export abstract class Shape {
 		return this.transformPointToDevice(0, 0);
 	}
 
+	protected toJSONBase() {
+		return {
+			id: this.id,
+			transform: { ...this.transform },
+			fillStyle: this.fillStyle,
+			fillOpacity: this.fillOpacity,
+			strokeStyle: this.strokeStyle,
+			strokeWidth: this.strokeWidth,
+			strokeOpacity: this.strokeOpacity,
+		};
+	}
+
 	resizeFromDeviceAABB(minX: number, minY: number, maxX: number, maxY: number) {
 		const localBounds = this.getLocalBounds();
 		const localWidth = Math.max(localBounds.maxX - localBounds.minX, 1e-6);

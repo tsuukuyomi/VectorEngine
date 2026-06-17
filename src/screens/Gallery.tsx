@@ -1,35 +1,25 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { loadProjectIndex, type ProjectMetadata } from '../lib/projectStorage';
 import './Gallery.css';
 
-interface Project {
-  id: string;
-  name: string;
-  date: string;
-}
-
-const STORAGE_KEY = 'raster-projects';
-
 const Gallery = () => {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectMetadata[]>([]);
 
-  // Загружаем проекты из localStorage при монтировании компонента
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        setProjects(JSON.parse(saved));
-      } catch (e) {
-        console.error('Failed to load projects from localStorage:', e);
+    let active = true;
+    (async () => {
+      const loaded = await loadProjectIndex();
+      if (!active) {
+        return;
       }
-    }
+      setProjects(loaded);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
-
-  // Сохраняем проекты в localStorage при изменении
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-  }, [projects]);
 
   const addProject = () => {
     const newProject: Project = {
